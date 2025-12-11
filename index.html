@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>المُدْرِك - المنظومة الوطنية الذكية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================
+           1. التصميم (CSS)
+           ========================================= */
+        :root {
+            --primary: #00e676; 
+            --primary-dark: #00b248;
+            --accent: #2979ff;
+            --danger: #ff1744;
+            --warning: #ffc400;
+            --surface: #121212;
+            --surface-card: #1e1e1e;
+            --text-main: #ffffff;
+            --text-muted: #aaaaaa;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+
+        body, html {
+            margin: 0; padding: 0;
+            height: 100%;
+            background-color: var(--surface);
+            font-family: 'Tajawal', sans-serif;
+            color: var(--text-main);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- إدارة الصفحات --- */
+        .view-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: none; opacity: 0; transition: opacity 0.3s ease;
+            padding-bottom: 90px; overflow-y: auto;
+            z-index: 1;
+        }
+        .view-container.active { display: block; opacity: 1; z-index: 2; }
+        #view-scanner.active { padding-bottom: 0; overflow: hidden; }
+
+        /* --- لوحة المعلومات (Dashboard) --- */
+        .dash-header {
+            padding: 40px 20px 20px;
+            background: linear-gradient(180deg, rgba(0,230,118,0.15) 0%, transparent 100%);
+        }
+        .user-welcome { font-size: 1.5rem; font-weight: 800; margin-bottom: 5px; }
+        .user-rank { 
+            display: inline-block; padding: 4px 12px; border-radius: 20px; 
+            background: rgba(41, 121, 255, 0.2); color: var(--accent); font-size: 0.8rem; border: 1px solid rgba(41, 121, 255, 0.3);
+        }
+
+        .impact-card {
+            margin: 0 20px; padding: 20px; border-radius: 16px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white; position: relative; overflow: hidden;
+        }
+        .impact-card::after {
+            content: '🇸🇦'; position: absolute; right: -10px; bottom: -10px; font-size: 5rem; opacity: 0.2;
+        }
+
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 20px; margin-top: 25px;
+        }
+        .stat-card {
+            background: var(--surface-card); padding: 20px; border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.05); text-align: center;
+        }
+        .stat-val { font-size: 1.8rem; font-weight: bold; color: var(--primary); margin: 5px 0; }
+        .stat-label { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* --- الماسح (Scanner) --- */
+        #video-feed {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;
+        }
+        
+        .hud-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10;
+        }
+        
+        .focus-frame {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 260px; height: 260px;
+            border: 2px solid rgba(255,255,255,0.3); border-radius: 24px;
+            box-shadow: 0 0 0 9999px rgba(0,0,0,0.6);
+            transition: 0.3s;
+        }
+        .focus-frame.active { border-color: var(--primary); box-shadow: 0 0 0 9999px rgba(0,0,0,0.4); }
+        .scan-beam {
+            position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+            background: var(--primary); box-shadow: 0 0 15px var(--primary);
+            animation: scan 1.5s infinite ease-in-out; opacity: 0;
+        }
+        .focus-frame.active .scan-beam { opacity: 1; }
+        @keyframes scan { 0% {top: 10%;} 100% {top: 90%;} }
+
+        .camera-actions {
+            position: absolute; bottom: 100px; width: 100%;
+            display: flex; justify-content: center; align-items: center; gap: 30px;
+            z-index: 20; pointer-events: auto;
+        }
+
+        .shutter-ring {
+            width: 84px; height: 84px; border-radius: 50%;
+            border: 4px solid rgba(255,255,255,0.8);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; background: rgba(0,0,0,0.2); backdrop-filter: blur(4px);
+        }
+        .shutter-core { width: 68px; height: 68px; background: white; border-radius: 50%; transition: 0.2s; }
+        .shutter-ring:active .shutter-core { transform: scale(0.9); background: var(--primary); }
+
+        .upload-btn {
+            width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.15);
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            backdrop-filter: blur(4px); color: white; font-size: 1.2rem;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* --- شاشة النتائج --- */
+        .result-panel {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background: var(--surface-card); border-radius: 24px 24px 0 0;
+            padding: 10px 20px 40px; transform: translateY(110%);
+            transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            z-index: 50; box-shadow: 0 -10px 50px rgba(0,0,0,0.8);
+            max-height: 85vh; overflow-y: auto;
+        }
+        .result-panel.active { transform: translateY(0); }
+        .panel-drag { width: 40px; height: 5px; background: #333; margin: 10px auto 25px; border-radius: 3px; }
+
+        .result-head { display: flex; gap: 15px; margin-bottom: 20px; }
+        .result-icon { 
+            width: 55px; height: 55px; background: rgba(0, 230, 118, 0.1); color: var(--primary);
+            border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem;
+        }
+
+        .cost-time-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        .ct-item {
+            flex: 1; background: rgba(255,255,255,0.03); padding: 12px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05); text-align: center;
+        }
+        .ct-label { font-size: 0.75rem; color: #888; display: block; margin-bottom: 4px; }
+        .ct-val { font-size: 1rem; font-weight: bold; color: var(--text-main); }
+
+        /* --- شريط التنقل --- */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 80px;
+            background: rgba(18, 18, 18, 0.95); backdrop-filter: blur(15px);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex; justify-content: space-around; align-items: center;
+            z-index: 100; padding-bottom: env(safe-area-inset-bottom, 15px);
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+            color: #666; font-size: 0.75rem; width: 60px; cursor: pointer; transition: 0.3s;
+        }
+        .nav-item.active { color: var(--primary); }
+        .nav-icon { font-size: 1.4rem; }
+
+        /* --- شاشات أخرى --- */
+        .loading-screen {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+            z-index: 60; display: none; align-items: center; justify-content: center; flex-direction: column;
+        }
+        .spinner {
+            width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 1s infinite linear; margin-bottom: 20px;
+        }
+        @keyframes spin { 100% {transform: rotate(360deg);} }
+
+        .settings-overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.9); z-index: 200; display: none;
+            align-items: center; justify-content: center;
+        }
+        .settings-overlay.active { display: flex; }
+        .settings-box { width: 85%; background: var(--surface-card); padding: 25px; border-radius: 20px; }
+
+    </style>
+</head>
+<body>
+
+    <!-- ================= 1. لوحة المعلومات ================= -->
+    <div id="view-dashboard" class="view-container active">
+        <div class="dash-header">
+            <div class="user-welcome">أهلاً، مواطن صالح 👋</div>
+            <div class="user-rank">المستوى: مراقب فضي 🥈</div>
+        </div>
+        <div class="impact-card">
+            <div style="font-size:0.9rem; opacity:0.8;">إجمالي الوفر المالي</div>
+            <div style="font-size:2.2rem; font-weight:bold; margin:10px 0;">1,450 ريال</div>
+            <div style="font-size:0.8rem;">شكراً لمساهمتك في كفاءة الإنفاق 📉</div>
+        </div>
+        <h3 style="padding:0 20px; margin-bottom:15px; margin-top:25px;">إحصائياتك</h3>
+        <div class="stats-grid" style="margin-top:0;">
+            <div class="stat-card">
+                <div class="stat-val">12</div>
+                <div class="stat-label">بلاغ تم إغلاقه</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val">850</div>
+                <div class="stat-label">نقاط الولاء</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 2. الراصد ================= -->
+    <div id="view-scanner" class="view-container">
+        <video id="video-feed" autoplay playsinline muted></video>
+        
+        <div class="hud-overlay">
+            <div class="focus-frame" id="focus-frame">
+                <div class="scan-beam"></div>
+            </div>
+            <div style="position:absolute; top:40px; width:100%; text-align:center;">
+                <span style="background:rgba(0,0,0,0.6); padding:6px 14px; border-radius:20px; font-size:0.8rem; border:1px solid rgba(255,255,255,0.1); cursor:pointer;" onclick="openSettings()">
+                    <span style="color:var(--primary);">●</span> نظام المُدْرِك (AI Active)
+                </span>
+            </div>
+        </div>
+
+        <div class="camera-actions">
+            <div class="upload-btn" onclick="triggerUpload()">
+                📂
+                <input type="file" id="file-input" style="display:none;" accept="image/*" onchange="handleFileUpload(this)">
+            </div>
+            <div class="shutter-ring" id="shutter-btn">
+                <div class="shutter-core"></div>
+            </div>
+            <div class="upload-btn" style="opacity:0; pointer-events:none;"></div>
+        </div>
+
+        <div class="loading-screen" id="loader">
+            <div class="spinner"></div>
+            <h3>جاري المعالجة...</h3>
+            <p style="color:#aaa; font-size:0.8rem;">تحليل الصورة وتقدير التكلفة</p>
+        </div>
+
+        <div class="result-panel" id="result-panel">
+            <div class="panel-drag"></div>
+            <div class="result-head">
+                <div class="result-icon" id="res-icon">🔍</div>
+                <div style="flex:1;">
+                    <div style="font-size:0.8rem; color:#888;" id="res-type">تصنيف...</div>
+                    <div style="font-size:1.4rem; font-weight:bold; line-height:1.2;" id="res-title">جاري التحليل...</div>
+                    <div style="margin-top:6px;">
+                        <span style="font-size:0.75rem; color:var(--warning);" id="res-severity">--</span>
+                        <span style="font-size:0.75rem; color:#666; margin-right:8px;" id="res-conf">الثقة: --%</span>
+                    </div>
+                </div>
+            </div>
+            <div style="background:#111; padding:12px; border-radius:10px; margin-bottom:20px; font-size:0.9rem; line-height:1.5; color:#ddd;" id="res-desc">--</div>
+            <div class="cost-time-box">
+                <div class="ct-item">
+                    <span class="ct-label">التكلفة التقديرية</span>
+                    <span class="ct-val" id="res-cost">--</span>
+                </div>
+                <div class="ct-item">
+                    <span class="ct-label">وقت الإصلاح</span>
+                    <span class="ct-val" id="res-time">--</span>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; padding:12px; background:rgba(255,255,255,0.05); border-radius:12px; margin-bottom:20px;">
+                <div style="font-size:1.5rem;">🏛️</div>
+                <div>
+                    <div style="font-size:0.75rem; color:#888;">الجهة المسؤولة</div>
+                    <div style="font-weight:bold;" id="res-auth">--</div>
+                </div>
+            </div>
+            <button onclick="submitReport()" style="width:100%; padding:16px; background:var(--primary); border:none; border-radius:14px; font-weight:bold; font-size:1.1rem; cursor:pointer;">إرسال البلاغ</button>
+            <div onclick="closeResult()" style="text-align:center; padding:15px; color:#888; cursor:pointer;">إلغاء</div>
+        </div>
+    </div>
+
+    <!-- ================= 3. المهام ================= -->
+    <div id="view-tasks" class="view-container">
+        <div class="dash-header">
+            <div class="user-welcome">مهام التحقق 📍</div>
+            <div style="color:#888;">ساعدنا في التحقق من البلاغات القريبة</div>
+        </div>
+        <div style="padding:20px; text-align:center; color:#666;">
+            قائمة المهام قيد التحديث...
+        </div>
+    </div>
+
+    <!-- نافذة API Key -->
+    <div class="settings-overlay" id="settings-modal">
+        <div class="settings-box">
+            <h3>تفعيل الذكاء الاصطناعي 🧠</h3>
+            <p style="color:#aaa; font-size:0.9rem; margin-bottom:15px;">أدخل مفتاح Gemini API للتحليل الحقيقي. (اتركه فارغاً للمحاكاة)</p>
+            <input type="password" id="api-key" placeholder="API Key..." style="width:100%; padding:12px; background:#111; border:1px solid #333; color:white; border-radius:8px; margin-bottom:15px;">
+            <button onclick="saveSettings()" style="width:100%; padding:12px; background:var(--primary); border:none; border-radius:8px; font-weight:bold;">حفظ</button>
+            <button onclick="closeSettings()" style="width:100%; padding:12px; background:transparent; border:none; color:#888; margin-top:5px;">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchView('dashboard', this)">
+            <div class="nav-icon">📊</div>
+            <span>الرئيسية</span>
+        </div>
+        <div class="nav-item" onclick="switchView('scanner', this)">
+            <div class="nav-icon" style="color:var(--primary); font-size:2rem; margin-bottom:-10px;">📷</div>
+        </div>
+        <div class="nav-item" onclick="switchView('tasks', this)">
+            <div class="nav-icon">📋</div>
+            <span>المهام</span>
+        </div>
+    </div>
+
+    <canvas id="capture-canvas" style="display:none;"></canvas>
+
+    <script>
+        // ==========================================
+        // 4. المنطق (JavaScript)
+        // ==========================================
+        let GEMINI_API_KEY = localStorage.getItem('almudrik_key') || "";
+
+        const MOCK_DB = [
+            { title: "هبوط إسفلتي خطير", type: "طرق", auth: "أمانة المنطقة", severity: "عالية", desc: "وجود هبوط في الطبقة الإسفلتية بعمق يتجاوز 10سم.", icon: "🕳️", cost: "1,200 ريال", time: "48 ساعة" },
+            { title: "رسالة احتيال رقمي", type: "جرائم معلوماتية", auth: "الأمن العام", severity: "عالية", desc: "محاولة تصيد احتيالي عبر رسائل SMS.", icon: "📱", cost: "0 ريال", time: "فوري" },
+            { title: "تشوه بصري (كتابة)", type: "تحسين المشهد", auth: "البلدية الفرعية", severity: "منخفضة", desc: "كتابات عشوائية على جدار مرفق عام.", icon: "🎨", cost: "350 ريال", time: "5 أيام" }
+        ];
+
+        function switchView(viewId, navEl) {
+            document.querySelectorAll('.view-container').forEach(el => el.classList.remove('active'));
+            document.getElementById('view-' + viewId).classList.add('active');
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            if(navEl) navEl.classList.add('active');
+            
+            if(viewId === 'scanner') startCamera();
+        }
+
+        async function startCamera() {
+            const video = document.getElementById('video-feed');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                video.srcObject = stream;
+            } catch (e) { console.log("Simulation Mode (No Cam)"); }
+        }
+
+        document.getElementById('shutter-btn').addEventListener('click', () => processCapture(null));
+
+        function triggerUpload() { document.getElementById('file-input').click(); }
+
+        function handleFileUpload(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const base64 = e.target.result.split(',')[1];
+                    processCapture(base64);
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function processCapture(providedBase64) {
+            const frame = document.getElementById('focus-frame');
+            const loader = document.getElementById('loader');
+            
+            frame.classList.add('active');
+            setTimeout(async () => {
+                frame.classList.remove('active');
+                loader.style.display = 'flex';
+                
+                let base64 = providedBase64 || captureFrame();
+                let result;
+
+                if (GEMINI_API_KEY.length > 10) {
+                    try {
+                        result = await callGemini(base64);
+                    } catch (e) {
+                        alert("خطأ في الاتصال، التحويل للمحاكاة.");
+                        result = getMock();
+                    }
+                } else {
+                    await new Promise(r => setTimeout(r, 2000));
+                    result = getMock();
+                }
+
+                showResult(result);
+                loader.style.display = 'none';
+            }, 600);
+        }
+
+        function captureFrame() {
+            const video = document.getElementById('video-feed');
+            const canvas = document.getElementById('capture-canvas');
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            return canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
+        }
+
+        async function callGemini(base64) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${GEMINI_API_KEY}`;
+            const prompt = `
+            Analyze image for civic issues. Return JSON:
+            { "title": "Arabic Title", "type": "Category", "authority": "Entity", "severity": "Level", "description": "Desc", "icon": "Emoji", "estimated_cost": "Cost", "estimated_time": "Time" }
+            `;
+            const payload = { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: base64 } }] }] };
+            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+            const data = await res.json();
+            return JSON.parse(data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim());
+        }
+
+        function getMock() { return MOCK_DB[Math.floor(Math.random() * MOCK_DB.length)]; }
+
+        function showResult(data) {
+            const severity = data.severity || "غير محدد";
+            document.getElementById('res-title').innerText = data.title || "غير محدد";
+            document.getElementById('res-type').innerText = data.type || "عام";
+            document.getElementById('res-desc').innerText = data.description || "";
+            document.getElementById('res-auth').innerText = data.authority || "غير محدد";
+            document.getElementById('res-severity').innerText = severity;
+            document.getElementById('res-icon').innerText = data.icon || "📋";
+            document.getElementById('res-cost').innerText = data.estimated_cost || (data.cost || "تحت التقييم");
+            document.getElementById('res-time').innerText = data.estimated_time || (data.time || "غير محدد");
+
+            const sevEl = document.getElementById('res-severity');
+            if(severity && (severity.includes('عالية') || severity.includes('High'))) sevEl.style.color = '#ff1744';
+            else sevEl.style.color = '#ffc400';
+
+            document.getElementById('res-conf').innerText = "الثقة: " + Math.floor(Math.random() * (99-88)+88) + "%";
+            document.getElementById('result-panel').classList.add('active');
+        }
+
+        function closeResult() { document.getElementById('result-panel').classList.remove('active'); }
+        function submitReport() { alert("✅ تم إرسال البلاغ بنجاح!"); closeResult(); switchView('dashboard'); }
+        function openSettings() { document.getElementById('settings-modal').classList.add('active'); }
+        function closeSettings() { document.getElementById('settings-modal').classList.remove('active'); }
+        function saveSettings() {
+            localStorage.setItem('almudrik_key', document.getElementById('api-key').value);
+            GEMINI_API_KEY = document.getElementById('api-key').value;
+            closeSettings();
+        }
+        document.getElementById('api-key').value = GEMINI_API_KEY;
+    </script>
+</body>
+</html>
